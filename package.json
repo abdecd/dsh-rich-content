@@ -1,0 +1,63 @@
+{
+  "name": "dsh-rich-content",
+  "license": "MIT",
+  "author": "abdecd",
+  "version": "0.7.6",
+  "type": "module",
+  "description": "DSH Web plugin for streaming Mermaid, SVG, charts, metrics and image comparisons",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "files": [
+    "index.mjs",
+    "offload.mjs",
+    "features.mjs",
+    "client.js",
+    "cordis.patch.yml",
+    "skills",
+    "README.md",
+    "LICENSE",
+    "MERMAID-LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "mermaid",
+    "svg",
+    "chart"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abdecd/dsh-rich-content.git"
+  },
+  "homepage": "https://github.com/abdecd/dsh-rich-content#readme",
+  "bugs": {
+    "url": "https://github.com/abdecd/dsh-rich-content/issues"
+  },
+  "scripts": {
+    "test": "node tests/test-prompt.mjs && node tests/test-offload.mjs && node build.mjs && node tests/test.mjs",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "mermaid": "11.17.2",
+    "playwright-core": "1.56.1"
+  }
+}
