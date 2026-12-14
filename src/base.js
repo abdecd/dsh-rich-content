@@ -58,7 +58,7 @@ window.__ModuleLoader__.load({
       .svpic button,.svpic a {font:inherit;color:inherit!important;text-decoration:none!important;background:none;border:0;cursor:pointer;padding:6px 10px;border-radius:12px}
       .svpic .svstage {display:block;position:relative;padding:0;width:100%;border-radius:20px;overflow:hidden;background:color-mix(in srgb,currentColor 4%,transparent);cursor:zoom-in}
       .svpic .svstage img,.svpic dialog img {display:block;margin:0 auto;width:100%;max-height:540px;object-fit:contain;border-radius:0;cursor:inherit}
-      .svpic .svname {display:block;font-size:13px;margin-top:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:36px;opacity:.68;padding-left:6px}
+      .svpic .svname {display:block;font-size:13px;margin-top:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:36px;opacity:.68;text-align:center}
       .svpic .svtools :is(button,a):hover,.svpic dialog button:hover {background:color-mix(in srgb,currentColor 9%,transparent)}
       .svpic .svsrc {display:block;white-space:pre;overflow:auto;max-height:420px;font:12px/20px monospace;padding:16px 20px;border-radius:20px;background:color-mix(in srgb,currentColor 6%,transparent)}
       .svpic [hidden] {display:none!important}

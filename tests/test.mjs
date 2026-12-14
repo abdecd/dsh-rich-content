@@ -16,6 +16,7 @@ const html = `<!doctype html><meta charset=utf-8><style>body{max-width:660px;mar
 (async()=>{
  const check=v=>{if(!v)throw Error('check failed')};const bridge=slots['dsh-rich-content/bridge'], fence=slots['dsh-rich-content/fence'];bridge();
  const q=s=>document.querySelector(s); const img=q('.svstage img');await img.decode();check(img.naturalWidth>0);
+ check(getComputedStyle(q('.svname')).textAlign==='center');
  const xml=await (await fetch(img.src)).text();check(!/script|onload|example.org/.test(xml)&&xml.includes('url(#sky)'));
  q('.svstage').click();check(q('dialog').open);q('dialog button').click();check(!q('dialog').open);
  q('.svtools button').click();check(!q('.svsrc').hidden);q('.svtools button').click();
