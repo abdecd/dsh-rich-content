@@ -144,7 +144,6 @@ window.__ModuleLoader__.load({
 .rcfloat>.rcactions>.rcopener {display:none;order:3}
 .rcfloat>.rcactions :focus-visible {outline:2px solid #537cf5;outline-offset:-1px}
 @media(hover:none),(pointer:coarse){
-  .rcfloat>.rcactions {opacity:1;pointer-events:auto}
   .rcfloat>.rcactions:not(.rcopen)>:not(.rcopener){display:none}
   .rcfloat>.rcactions>:is(a,button),.rcfloat>.rcactions summary {display:grid;width:38px;height:38px}
 }
@@ -692,17 +691,25 @@ window.__ModuleLoader__.load({
       bar.setAttribute('role','group')
       bar.setAttribute('aria-label','作品操作')
       const opener=icon(el('button','rcopener'),'显示操作')
+      let away
       function open(value) {
         bar.classList.toggle('rcopen',value)
         opener.setAttribute('aria-expanded',String(value))
         icon(opener,value?'收起操作':'显示操作')
+        if (value) document.addEventListener('pointerdown',away=e=>{if (!bar.contains(e.target)) open(false)},true)
+        else if (away) {document.removeEventListener('pointerdown',away,true);away=null}
       }
       opener.onclick=()=>open(!bar.classList.contains('rcopen'))
       opener.setAttribute('aria-expanded','false')
       bar.append(opener)
-      bar.addEventListener('focusout',()=>queueMicrotask(()=>{
-        if (!bar.contains(document.activeElement) && bar.classList.contains('rcopen')) open(false)
-      }))
+      bar.addEventListener('focusout',e=>{
+        // Tapping another action on touch blurs to body before click;
+        // only an explicit move to an element outside the bar should close.
+        if (!e.relatedTarget || bar.contains(e.relatedTarget)) return
+        queueMicrotask(()=>{
+          if (!bar.contains(document.activeElement) && bar.classList.contains('rcopen')) open(false)
+        })
+      })
       bar.addEventListener('keydown',e=>{
         if(e.key==='Escape' && bar.classList.contains('rcopen')) {open(false);opener.focus()}
       })
