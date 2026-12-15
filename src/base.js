@@ -18,16 +18,13 @@ window.__ModuleLoader__.load({
 
     // Rebuild a declarative drawing (static shapes plus SMIL animation), never
     // insert authored markup into the page.
-    function drawing(source, partial=false, styled=true) {
+    function drawing(source, partial=false) {
       if (source.length > 512000 || /<!DOCTYPE|<!ENTITY/i.test(source)) return
       const doc = new DOMParser().parseFromString(source.trim(), 'image/svg+xml')
       const root = doc.documentElement
       if (root.tagName !== 'svg' || doc.querySelector('parsererror') || doc.getElementsByTagName('*').length > 4000) return
       const out = document.implementation.createDocument(NS, 'svg')
-      const classes=new WeakMap()
-      const useClasses=styled && !doc.querySelector('style')
       function copy(from, to, depth) {
-        if (useClasses && from.hasAttribute('class')) classes.set(to,from.getAttribute('class').trim().split(/\s+/))
         if (depth > 60) throw Error('drawing too deep')
         for (const {name, value} of from.attributes) {
           if (name === 'href' || name === 'xlink:href') {
@@ -55,7 +52,6 @@ window.__ModuleLoader__.load({
       if (partial && ![...svg.querySelectorAll('path,circle,rect,polygon,polyline,ellipse,line,text,use')].some(n=>!n.closest('defs,clipPath,mask,marker,pattern,symbol') && (n.tagName!=='text'||n.textContent.trim()))) return
       const [w,h] = ['width','height'].map(k => Number(svg.getAttribute(k)?.replace(/px$/, '')))
       if (!svg.hasAttribute('viewBox') && w > 0 && h > 0) svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
-      if (styled) styleDrawing(svg,classes)
       return {xml: new XMLSerializer().serializeToString(svg), title: svg.querySelector('title')?.textContent.trim() || 'SVG 插图'}
     }
 
@@ -83,7 +79,7 @@ window.__ModuleLoader__.load({
       return node
     }
     function mount(host, source, data, ready) {
-      let url = ready?.url ?? URL.createObjectURL(new Blob([data.xml], {type:'image/svg+xml'}))
+      const url = ready?.url ?? URL.createObjectURL(new Blob([data.xml], {type:'image/svg+xml'}))
       const card = el('span','svpic'), stage = el('button','svstage'), img = ready?.image ?? el('img')
       const bar = el('span','svtools'), code = el('span','svsrc',source.length>800?'':source)
       const toggle = el('button','','源码'), copy = el('button','','复制'), save = el('a','','下载 SVG')
@@ -116,22 +112,6 @@ window.__ModuleLoader__.load({
       const large=img.cloneNode()
       dialog.append(close,large)
       bar.append(icon(toggle,'源码'),icon(copy,'复制'),icon(save,'下载 SVG'))
-      if (!ready) {
-        const style=icon(el('button','svstyle'),'默认美化')
-        style.setAttribute('aria-pressed','true')
-        style.onclick=()=>{
-          const enabled=style.getAttribute('aria-pressed')!=='true'
-          const next=enabled ? data : drawing(source,false,false)
-          if (!next) return
-          const old=url
-          url=URL.createObjectURL(new Blob([next.xml],{type:'image/svg+xml'}))
-          img.src=large.src=save.href=url
-          URL.revokeObjectURL(old)
-          style.setAttribute('aria-pressed',String(enabled))
-          style.title=enabled?'关闭默认美化':'启用默认美化'
-        }
-        bar.append(style)
-      }
       if (ready) {bar.hidden=true;stage.disabled=true;stage.style.cursor='default'}
       floating(card,bar)
       card.append(stage,code,bar,dialog)

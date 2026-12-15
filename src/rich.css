@@ -53,6 +53,7 @@
 .rcbox .rccontrols button:hover{background:var(--rc-edge)}
 .rcbox .rcquery{min-width:100px;flex:1;padding:8px 12px;border:1px solid var(--rc-edge);border-radius:10px;font:inherit;color:inherit;background:transparent}
 .rcbox .rcphotos>div{min-width:0}
+.rcbox .rcphotos .rclink,.rcbox .rccaption .rclink{text-align:center}
 .rcbox .rcphotos .rclink{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 0;opacity:.8}
 .rcbox .rcphoto{width:100%;padding:0;aspect-ratio:1.42;overflow:hidden;background:var(--rc-soft);cursor:zoom-in}
 .rcbox .rcphoto img{display:block;width:100%!important;height:100%!important;object-fit:cover;margin:0!important}
@@ -81,7 +82,7 @@
 .rcfloat {position:relative}
 .rcfloat>.rcactions {position:absolute;top:8px;right:8px;z-index:3;display:flex;align-items:center;gap:1px;padding:3px;margin:0;border:1px solid color-mix(in srgb,CanvasText 10%,transparent);background:color-mix(in srgb,Canvas 94%,transparent);color:CanvasText;border-radius:13px;box-shadow:0 2px 10px #14203b13;backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .14s}
 .rcfloat>.rcactions[hidden],.rcfloat>.rcactions>[hidden] {display:none!important}
-.rcfloat:is(:hover,:focus-within,.rchover)>.rcactions,.rcfloat>.rcactions:has(details[open]) {opacity:1;pointer-events:auto}
+.rcfloat:is(:hover,:focus-within,.rchover,:has(>:is(.rcframehover,.rcframefocus):not([hidden])))>.rcactions,.rcfloat>.rcactions:has(details[open]) {opacity:1;pointer-events:auto}
 .rcfloat>.rcactions>:is(a,button),.rcfloat>.rcactions summary {box-sizing:border-box;display:grid;place-items:center;width:31px;height:31px;padding:0!important;border-radius:9px;cursor:pointer;background:none}
 .rcfloat>.rcactions svg {display:block;width:17px;height:17px;pointer-events:none}
 .rcfloat>.rcactions>:is(a,button):hover,.rcfloat>.rcactions summary:hover {background:color-mix(in srgb,CanvasText 9%,transparent)}
@@ -96,4 +97,3 @@
 @media(hover:none),(pointer:coarse){.rcfloat>.rcactions>.rcopener{display:grid}}
 .rcsvgwait {margin:12px 0;padding:22px;border-radius:16px;text-align:center;background:color-mix(in srgb,currentColor 4%,transparent);font:13px system-ui;opacity:.7}
 .rcbox .rcflow.rccompact {background:transparent}
-.svpic .svtools .svstyle[aria-pressed=true] svg {color:#6378e7}

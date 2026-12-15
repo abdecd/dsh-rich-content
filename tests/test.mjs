@@ -1,5 +1,5 @@
 import {htmlPreview} from '../features.mjs'
-import {testStyle} from './test-style.mjs'
+import {testSvg} from './test-svg.mjs'
 import {testStream} from './test-stream.mjs'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -87,7 +87,7 @@ try {
     await tab.locator('.rcquery').evaluate(input=>input.closest('.rcpanel').classList.add('live-gallery'))
     await tab.locator('.live-gallery').screenshot({path:'docs/screenshots/gallery-preview.png'})
   }
-  await testStyle(tab)
+  await testSvg(tab)
   // Deliver partial fences through the same mounted component, as the host does.
   await tab.evaluate(()=>{
     const target=document.createElement('div');target.id='stream';document.body.prepend(target);scrollTo(0,0)
@@ -200,9 +200,19 @@ try {
   await touch.waitForSelector('body[data-status],body[data-error]')
   const tools=touch.locator('section .rcflow ~ .rcactions').first()
   assert.equal(await tools.evaluate(n=>getComputedStyle(n).opacity),'0')
-  await touch.locator('section .rcflow').first().hover()
-  await touch.waitForTimeout(250)
-  assert.equal(await tools.evaluate(n=>getComputedStyle(n).opacity),'1')
+  const flow=touch.locator('section .rcflow').first()
+  const bar=await tools.elementHandle()
+  const waitOpacity=value=>touch.waitForFunction(({bar,value})=>getComputedStyle(bar).opacity===value,
+    {bar,value},{timeout:3000})
+  // Re-entering the sandbox must also work if Chrome skipped pointerleave.
+  for(let i=0;i<2;i++) {
+    await flow.hover()
+    await waitOpacity('1')
+    await touch.mouse.move(0,0)
+    await waitOpacity('0')
+  }
+  await flow.tap()
+  await waitOpacity('1')
   await tools.locator('.rcopener').tap({timeout:3000})
   assert.ok(await tools.locator('[aria-label=源码]').isVisible())
   await tools.locator('[aria-label=源码]').tap({timeout:3000})

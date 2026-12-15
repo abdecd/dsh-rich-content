@@ -18,16 +18,13 @@ window.__ModuleLoader__.load({
 
     // Rebuild a declarative drawing (static shapes plus SMIL animation), never
     // insert authored markup into the page.
-    function drawing(source, partial=false, styled=true) {
+    function drawing(source, partial=false) {
       if (source.length > 512000 || /<!DOCTYPE|<!ENTITY/i.test(source)) return
       const doc = new DOMParser().parseFromString(source.trim(), 'image/svg+xml')
       const root = doc.documentElement
       if (root.tagName !== 'svg' || doc.querySelector('parsererror') || doc.getElementsByTagName('*').length > 4000) return
       const out = document.implementation.createDocument(NS, 'svg')
-      const classes=new WeakMap()
-      const useClasses=styled && !doc.querySelector('style')
       function copy(from, to, depth) {
-        if (useClasses && from.hasAttribute('class')) classes.set(to,from.getAttribute('class').trim().split(/\s+/))
         if (depth > 60) throw Error('drawing too deep')
         for (const {name, value} of from.attributes) {
           if (name === 'href' || name === 'xlink:href') {
@@ -55,7 +52,6 @@ window.__ModuleLoader__.load({
       if (partial && ![...svg.querySelectorAll('path,circle,rect,polygon,polyline,ellipse,line,text,use')].some(n=>!n.closest('defs,clipPath,mask,marker,pattern,symbol') && (n.tagName!=='text'||n.textContent.trim()))) return
       const [w,h] = ['width','height'].map(k => Number(svg.getAttribute(k)?.replace(/px$/, '')))
       if (!svg.hasAttribute('viewBox') && w > 0 && h > 0) svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
-      if (styled) styleDrawing(svg,classes)
       return {xml: new XMLSerializer().serializeToString(svg), title: svg.querySelector('title')?.textContent.trim() || 'SVG 插图'}
     }
 
@@ -115,6 +111,7 @@ window.__ModuleLoader__.load({
 .rcbox .rccontrols button:hover{background:var(--rc-edge)}
 .rcbox .rcquery{min-width:100px;flex:1;padding:8px 12px;border:1px solid var(--rc-edge);border-radius:10px;font:inherit;color:inherit;background:transparent}
 .rcbox .rcphotos>div{min-width:0}
+.rcbox .rcphotos .rclink,.rcbox .rccaption .rclink{text-align:center}
 .rcbox .rcphotos .rclink{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 0;opacity:.8}
 .rcbox .rcphoto{width:100%;padding:0;aspect-ratio:1.42;overflow:hidden;background:var(--rc-soft);cursor:zoom-in}
 .rcbox .rcphoto img{display:block;width:100%!important;height:100%!important;object-fit:cover;margin:0!important}
@@ -143,7 +140,7 @@ window.__ModuleLoader__.load({
 .rcfloat {position:relative}
 .rcfloat>.rcactions {position:absolute;top:8px;right:8px;z-index:3;display:flex;align-items:center;gap:1px;padding:3px;margin:0;border:1px solid color-mix(in srgb,CanvasText 10%,transparent);background:color-mix(in srgb,Canvas 94%,transparent);color:CanvasText;border-radius:13px;box-shadow:0 2px 10px #14203b13;backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .14s}
 .rcfloat>.rcactions[hidden],.rcfloat>.rcactions>[hidden] {display:none!important}
-.rcfloat:is(:hover,:focus-within,.rchover)>.rcactions,.rcfloat>.rcactions:has(details[open]) {opacity:1;pointer-events:auto}
+.rcfloat:is(:hover,:focus-within,.rchover,:has(>:is(.rcframehover,.rcframefocus):not([hidden])))>.rcactions,.rcfloat>.rcactions:has(details[open]) {opacity:1;pointer-events:auto}
 .rcfloat>.rcactions>:is(a,button),.rcfloat>.rcactions summary {box-sizing:border-box;display:grid;place-items:center;width:31px;height:31px;padding:0!important;border-radius:9px;cursor:pointer;background:none}
 .rcfloat>.rcactions svg {display:block;width:17px;height:17px;pointer-events:none}
 .rcfloat>.rcactions>:is(a,button):hover,.rcfloat>.rcactions summary:hover {background:color-mix(in srgb,CanvasText 9%,transparent)}
@@ -158,7 +155,6 @@ window.__ModuleLoader__.load({
 @media(hover:none),(pointer:coarse){.rcfloat>.rcactions>.rcopener{display:grid}}
 .rcsvgwait {margin:12px 0;padding:22px;border-radius:16px;text-align:center;background:color-mix(in srgb,currentColor 4%,transparent);font:13px system-ui;opacity:.7}
 .rcbox .rcflow.rccompact {background:transparent}
-.svpic .svtools .svstyle[aria-pressed=true] svg {color:#6378e7}
 
       .svpic {display:block; margin:14px 0; max-width:100%; font:inherit; color:inherit; line-height:1.5}
       .svpic button,.svpic a {font:inherit;color:inherit!important;text-decoration:none!important;background:none;border:0;cursor:pointer;padding:6px 10px;border-radius:12px}
@@ -182,7 +178,7 @@ window.__ModuleLoader__.load({
       return node
     }
     function mount(host, source, data, ready) {
-      let url = ready?.url ?? URL.createObjectURL(new Blob([data.xml], {type:'image/svg+xml'}))
+      const url = ready?.url ?? URL.createObjectURL(new Blob([data.xml], {type:'image/svg+xml'}))
       const card = el('span','svpic'), stage = el('button','svstage'), img = ready?.image ?? el('img')
       const bar = el('span','svtools'), code = el('span','svsrc',source.length>800?'':source)
       const toggle = el('button','','源码'), copy = el('button','','复制'), save = el('a','','下载 SVG')
@@ -215,22 +211,6 @@ window.__ModuleLoader__.load({
       const large=img.cloneNode()
       dialog.append(close,large)
       bar.append(icon(toggle,'源码'),icon(copy,'复制'),icon(save,'下载 SVG'))
-      if (!ready) {
-        const style=icon(el('button','svstyle'),'默认美化')
-        style.setAttribute('aria-pressed','true')
-        style.onclick=()=>{
-          const enabled=style.getAttribute('aria-pressed')!=='true'
-          const next=enabled ? data : drawing(source,false,false)
-          if (!next) return
-          const old=url
-          url=URL.createObjectURL(new Blob([next.xml],{type:'image/svg+xml'}))
-          img.src=large.src=save.href=url
-          URL.revokeObjectURL(old)
-          style.setAttribute('aria-pressed',String(enabled))
-          style.title=enabled?'关闭默认美化':'启用默认美化'
-        }
-        bar.append(style)
-      }
       if (ready) {bar.hidden=true;stage.disabled=true;stage.style.cursor='default'}
       floating(card,bar)
       card.append(stage,code,bar,dialog)
@@ -238,74 +218,6 @@ window.__ModuleLoader__.load({
       host.append(card)
       if (!ready) restoreSource(host,card,'svg')
       return () => { clearTimeout(timer); dialog.close(); card.remove(); URL.revokeObjectURL(url) }
-    }
-
-    // Resolve only the documented classes into ordinary static attributes.
-    // CSS and user-provided selectors are never inserted into the host.
-    const svgTones = {
-      card:      ['#ffffff','#cbd5e1','#334155','#64748b'],
-      primary:   ['#eaf1ff','#aac5fa','#234f9e','#346bd0'],
-      secondary: ['#f1edff','#c6bafa','#59409f','#7957cf'],
-      success:   ['#def7ee','#92d9be','#11694f','#168764'],
-      warning:   ['#fff3dc','#f2cc86','#93540e','#c57b15'],
-      danger:    ['#ffebef','#f5adbc','#a52b47','#d84462'],
-      neutral:   ['#f1f5f9','#cbd5e1','#475569','#64748b']
-    }
-    const svgType = {title:[24,700],subtitle:[17,600],label:[16,600],muted:[13,400],code:[14,500]}
-    function styleDrawing(svg,classes) {
-      const doc=svg.ownerDocument, ids=new Set(Array.from(svg.querySelectorAll('[id]'),n=>n.id))
-      if (svg.id) ids.add(svg.id)
-      let defs,serial=0
-      const tips=new Map()
-      function marker(color) {
-        if (tips.has(color)) return tips.get(color)
-        if (!defs) {defs=doc.createElementNS(NS,'defs');svg.prepend(defs)}
-        let id
-        do {id='rc-tip-'+(++serial)} while(ids.has(id))
-        const tip=doc.createElementNS(NS,'marker')
-        for (const [k,v] of Object.entries({id,viewBox:'0 0 8 8',markerWidth:6,markerHeight:6,refX:7.5,refY:4,orient:'auto-start-reverse',fill:color,stroke:'none','marker-start':'none','marker-end':'none'})) tip.setAttribute(k,v)
-        const path=doc.createElementNS(NS,'path')
-        path.setAttribute('d','M0 0 8 4 0 8 1.6 4Z')
-        tip.append(path);defs.append(tip)
-        tips.set(color,`url(#${id})`)
-        return tips.get(color)
-      }
-      for (const node of svg.querySelectorAll('text,tspan,line,polyline,path,polygon,rect,circle,ellipse')) {
-        if (node.closest('defs,marker,clipPath,mask,pattern,symbol')) continue
-        const names=classes.get(node)||[]
-        const tone=svgTones[names.find(k=>Object.hasOwn(svgTones,k))]
-        const tag=node.localName
-        const inherited=key=>node.closest(`[${key}]`)?.getAttribute(key)
-        const set=(key,value)=>{if(value!=null && inherited(key)==null) node.setAttribute(key,String(value))}
-        if (tag==='text'||tag==='tspan') {
-          const type=svgType[['title','subtitle','code','muted','label'].find(k=>names.includes(k))]
-          if(tag==='tspan' && !type && !tone)continue
-          set('font-family',names.includes('code')?'ui-monospace, monospace':'system-ui, sans-serif')
-          set('fill',tone?.[2] || (names.includes('muted')?'#64748b':'#334155'))
-          set('font-size',type?.[0]);set('font-weight',type?.[1])
-          if(names.includes('label')){set('text-anchor','middle');set('dominant-baseline','central')}
-          continue
-        }
-        const connector=['line','polyline','path'].includes(tag) && names.some(k=>['line','arrow','double-arrow','dashed','guide'].includes(k))
-        if(connector || tag==='line' || (tag==='polyline' && !inherited('fill'))) {
-          const guide=names.includes('guide')
-          set('stroke',tone?.[3] || (guide?'#b3c1d3':'#64748b'))
-          set('stroke-width',guide?1:connector?2:1.5)
-          set('stroke-linecap','round');set('stroke-linejoin','round')
-          if(tag!=='line')set('fill','none')
-          if(names.includes('dashed') || guide)set('stroke-dasharray',guide?'3 5':'6 5')
-          const both=names.includes('double-arrow')
-          if(both || names.includes('arrow')) {
-            const color=inherited('stroke')
-            if (color!=='none') for (const key of both?['marker-start','marker-end']:['marker-end']) {
-              if(!inherited(key))set(key,marker(color))
-            }
-          }
-        } else if(tone) {
-          set('fill',tone[0]);set('stroke',tone[1]);set('stroke-width',1.5)
-          if(tag==='rect'&&!node.hasAttribute('rx')&&!node.hasAttribute('ry'))node.setAttribute('rx','12')
-        }
-      }
     }
 
     // Runs inside the Mermaid frame. Recognize a conservative subset after
@@ -669,7 +581,6 @@ window.__ModuleLoader__.load({
     }
 
     const paths = {
-      '默认美化':'M10 3l2.5 6L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-3L10 3ZM19 2v6m-3-3h6', 
       '源码':'M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18',
       '预览':'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
       '展开':'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6',
@@ -1349,8 +1260,23 @@ window.__ModuleLoader__.load({
           status.hidden = false
           iframe.hidden = true
         }
+        // Chromium can skip pointerleave when crossing a sandboxed frame boundary.
+        function clearHover(event) {
+          if (event) iframe.contentWindow?.postMessage({key:nonce,resetHover:true},'*')
+          panel.classList.remove('rcframehover')
+          document.removeEventListener('pointermove',clearHover,true)
+        }
         function resize(e) {
           if (!iframe.contentWindow || e.source !== iframe.contentWindow || e.data?.key !== nonce) return
+          if (typeof e.data.hover === 'boolean') {
+            if (!e.data.hover) clearHover()
+            else {
+              panel.classList.add('rcframehover')
+              document.addEventListener('pointermove',clearHover,true)
+            }
+            return
+          }
+          if (typeof e.data.focused === 'boolean') {panel.classList.toggle('rcframefocus',e.data.focused);return}
           if (e.data.ready) { ready=true;flush();return }
           if (e.data.done) {
             busy=false
@@ -1391,9 +1317,18 @@ window.__ModuleLoader__.load({
               if(narrow!==(innerWidth<540)){narrow=innerWidth<540;redraw()}
             });
             const send=data=>parent.postMessage({key:'${nonce}',...data},'*');
+            // Pointer events inside the sandbox do not bubble to the toolbar host.
+            let hovering=false;
+            addEventListener('pointermove',e=>{
+              if(e.pointerType!=='touch' && !hovering){hovering=true;send({hover:true})}
+            });
+            document.addEventListener('pointerleave',()=>{hovering=false;send({hover:false})});
+            addEventListener('focus',()=>send({focused:true}));
+            addEventListener('blur',()=>send({focused:false}));
             new ResizeObserver(()=>send({revision:visible,height:root.offsetHeight})).observe(root);
             addEventListener('message',async e=>{
               if(e.source!==parent || e.data?.key!=='${nonce}')return;
+              if(e.data.resetHover){hovering=false;return}
               const {source,revision}=e.data;
               try {
                 mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',htmlLabels:false,maxEdges:350,maxTextSize:24000,suppressErrorRendering:true,
@@ -1473,7 +1408,7 @@ window.__ModuleLoader__.load({
           </script>`
           }).catch(failed)
         }
-        return () => { clearTimeout(timer); observer.disconnect(); window.removeEventListener('message',resize); iframe.remove() }
+        return () => { clearHover(); panel.classList.remove('rcframefocus'); clearTimeout(timer); observer.disconnect(); window.removeEventListener('message',resize); iframe.remove() }
       }
     }
 

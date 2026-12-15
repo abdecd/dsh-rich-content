@@ -17,8 +17,7 @@ DSH Web 插件：把聊天里的 Mermaid、SVG、图表等代码块，渲染成�
 ![左侧是 TCP 三次握手时序图，右侧是两周骑行里程对比柱状图](docs/screenshots/cover.png)
 
 - **流式渲染**：Mermaid 和 SVG 随回答逐步绘制；语法暂时不完整时，保留上一张可用的图。
-- **不只是看图**：图表可以切换系列、查看数据表；SVG 可以放大、切换样式、查看源码并下载。
-- **自带统一风格**：SVG 图元加上 `class`，自动获得配色、圆角和箭头。
+- **不只是看图**：图表可以切换系列、查看数据表；SVG 可以放大、查看源码并下载。
 - **长图不反复占上下文**：回答完成后，后续发给模型的历史可用简短说明替代完整 SVG；界面和日志保留原文。
 
 ## 安装
@@ -101,7 +100,7 @@ dsh plugin --profile web remove dsh-rich-content
 | 格式      | 适合展示                             | 可以做什么                       |
 | --------- | ------------------------------------ | -------------------------------- |
 | `mermaid` | 时序图、流程图、状态图               | 流式绘制、展开查看               |
-| `svg`     | 结构、几何、光路、自由插图           | 放大、源码、复制、下载、内置样式、SMIL 动画 |
+| `svg`     | 结构、几何、光路、自由插图           | 放大、源码、复制、下载、SMIL 动画 |
 | `chart`   | 柱状图、折线图、趋势对比             | 切换系列、数据表、源码           |
 | `metrics` | 关键数字、指标卡                     | 源码                             |
 | `compare` | 两张本地图片前后对比                 | 拖动分界线                       |
@@ -110,12 +109,12 @@ dsh plugin --profile web remove dsh-rich-content
 
 HTML 代码块当前保持 DSH 原生显示，不执行预览脚本。
 
-各格式的完整语法、字段限制和 SVG 内置 `class` 说明见 [Skill 文档](skills/rich-content/SKILL.md)。
+各格式的完整语法和字段限制见 [Skill 文档](skills/rich-content/SKILL.md)。
 
 ## 安全边界
 
 - Mermaid 随插件本地打包，运行时不访问 CDN。
-- SVG 经过白名单过滤，不执行脚本、外部资源或用户 CSS；支持 SMIL 声明式动画（`animate`、`set`、`animateTransform`、`animateMotion`），动画目标不允许指向链接、样式或事件属性。下载的是展开内置样式后的 SVG。
+- SVG 经过白名单过滤，不执行脚本、外部资源或用户 CSS；支持 SMIL 声明式动画（`animate`、`set`、`animateTransform`、`animateMotion`），动画目标不允许指向链接、样式或事件属性。下载的即为过滤后的原生 SVG，插件不注入任何样式。
 - `html` 和 `html-preview` 预览当前关闭，由 DSH 原生展示，不执行脚本。
 - `compare` 使用 DSH 的文件访问权限读取本地图片；`gallery` 仅在点击后请求 Wikimedia Commons。
 - 上下文优化缩短的是模型输入，不是安全审计或脱敏工具。

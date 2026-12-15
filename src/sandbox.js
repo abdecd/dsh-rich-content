@@ -182,8 +182,23 @@
           status.hidden = false
           iframe.hidden = true
         }
+        // Chromium can skip pointerleave when crossing a sandboxed frame boundary.
+        function clearHover(event) {
+          if (event) iframe.contentWindow?.postMessage({key:nonce,resetHover:true},'*')
+          panel.classList.remove('rcframehover')
+          document.removeEventListener('pointermove',clearHover,true)
+        }
         function resize(e) {
           if (!iframe.contentWindow || e.source !== iframe.contentWindow || e.data?.key !== nonce) return
+          if (typeof e.data.hover === 'boolean') {
+            if (!e.data.hover) clearHover()
+            else {
+              panel.classList.add('rcframehover')
+              document.addEventListener('pointermove',clearHover,true)
+            }
+            return
+          }
+          if (typeof e.data.focused === 'boolean') {panel.classList.toggle('rcframefocus',e.data.focused);return}
           if (e.data.ready) { ready=true;flush();return }
           if (e.data.done) {
             busy=false
@@ -224,9 +239,18 @@
               if(narrow!==(innerWidth<540)){narrow=innerWidth<540;redraw()}
             });
             const send=data=>parent.postMessage({key:'${nonce}',...data},'*');
+            // Pointer events inside the sandbox do not bubble to the toolbar host.
+            let hovering=false;
+            addEventListener('pointermove',e=>{
+              if(e.pointerType!=='touch' && !hovering){hovering=true;send({hover:true})}
+            });
+            document.addEventListener('pointerleave',()=>{hovering=false;send({hover:false})});
+            addEventListener('focus',()=>send({focused:true}));
+            addEventListener('blur',()=>send({focused:false}));
             new ResizeObserver(()=>send({revision:visible,height:root.offsetHeight})).observe(root);
             addEventListener('message',async e=>{
               if(e.source!==parent || e.data?.key!=='${nonce}')return;
+              if(e.data.resetHover){hovering=false;return}
               const {source,revision}=e.data;
               try {
                 mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',htmlLabels:false,maxEdges:350,maxTextSize:24000,suppressErrorRendering:true,
@@ -306,6 +330,6 @@
           </script>`
           }).catch(failed)
         }
-        return () => { clearTimeout(timer); observer.disconnect(); window.removeEventListener('message',resize); iframe.remove() }
+        return () => { clearHover(); panel.classList.remove('rcframefocus'); clearTimeout(timer); observer.disconnect(); window.removeEventListener('message',resize); iframe.remove() }
       }
     }

@@ -2,7 +2,7 @@
   "name": "dsh-rich-content",
   "license": "MIT",
   "author": "abdecd",
-  "version": "0.7.7",
+  "version": "0.7.8",
   "type": "module",
   "description": "DSH Web plugin for streaming Mermaid, SVG, charts, metrics and image comparisons",
   "main": "./index.mjs",

@@ -55,7 +55,10 @@ async function testWeb({host,slots,section,check,show}) {
   const imgSrc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src')
   Object.defineProperty(HTMLImageElement.prototype,'src',{...imgSrc,set(v){this.dataset.src=v}})
   web.querySelector('button').click();await wait(()=>web.querySelector('.rcphoto'),'missing gallery')
-  web.querySelector('.rcphoto').click();check(web.querySelector('dialog').open);web.querySelector('dialog').close()
+  check(getComputedStyle(web.querySelector('.rcphotos .rclink')).textAlign==='center')
+  web.querySelector('.rcphoto').click();check(web.querySelector('dialog').open)
+  check(getComputedStyle(web.querySelector('.rccaption .rclink')).textAlign==='center')
+  web.querySelector('dialog').close()
   check(calls===1);Object.defineProperty(HTMLImageElement.prototype,'src',imgSrc);window.fetch=original
   web.remove();section.append(show('gallery',{query:'山脉'}))
   if (!slots['dsh-rich-content/html-preview']) return
