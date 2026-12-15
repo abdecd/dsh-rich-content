@@ -4,16 +4,20 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const NS = 'http://www.w3.org/2000/svg'
     const tags = new Set(('svg g defs title desc path circle ellipse rect line polyline polygon text tspan textPath ' +
-      'linearGradient radialGradient stop clipPath mask marker pattern symbol use').split(' '))
+      'linearGradient radialGradient stop clipPath mask marker pattern symbol use ' +
+      'animate animateTransform animateMotion set mpath').split(' '))
     const attrs = new Set(('id viewBox preserveAspectRatio x y x1 x2 y1 y2 dx dy width height r rx ry cx cy fx fy ' +
       'd points pathLength transform opacity fill fill-opacity fill-rule stroke stroke-width stroke-opacity ' +
       'stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit vector-effect ' +
       'font-family font-size font-weight font-style text-anchor dominant-baseline alignment-baseline letter-spacing ' +
       'textLength lengthAdjust startOffset rotate gradientUnits gradientTransform offset stop-color stop-opacity ' +
       'clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits marker-start marker-mid marker-end ' +
-      'refX refY markerWidth markerHeight markerUnits orient patternUnits patternTransform patternContentUnits color').split(' '))
+      'refX refY markerWidth markerHeight markerUnits orient patternUnits patternTransform patternContentUnits color ' +
+      'attributeName attributeType from to by values dur begin end min max restart repeatCount repeatDur ' +
+      'calcMode keyTimes keySplines additive accumulate accelerate decelerate type path').split(' '))
 
-    // Rebuild a static drawing, never insert authored markup into the page.
+    // Rebuild a declarative drawing (static shapes plus SMIL animation), never
+    // insert authored markup into the page.
     function drawing(source, partial=false, styled=true) {
       if (source.length > 512000 || /<!DOCTYPE|<!ENTITY/i.test(source)) return
       const doc = new DOMParser().parseFromString(source.trim(), 'image/svg+xml')
@@ -36,6 +40,9 @@ window.__ModuleLoader__.load({
         for (const child of from.childNodes) {
           if (child.nodeType === 3 || child.nodeType === 4) to.append(child.data)
           else if (tags.has(child.tagName)) {
+            // SMIL is declarative-only: never let it retarget links, CSS or handlers.
+            if (/^(set|animate|animateTransform|animateMotion)$/.test(child.tagName) &&
+                /^(xlink:)?href$|^style$|^on/i.test((child.getAttribute('attributeName') || '').trim())) continue
             const next = out.createElementNS(NS, child.tagName)
             copy(child, next, depth + 1)
             to.append(next)

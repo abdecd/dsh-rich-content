@@ -22,9 +22,14 @@ export async function testStyle(tab) {
       const xml=await (await fetch(url)).text()
       return new DOMParser().parseFromString(xml,'image/svg+xml')
     }
-    show(`<svg><g fill="red" stroke="blue" font-family="serif"><rect class="primary" rx="0"/><text class="label">Test</text></g><line stroke="none"/><rect class="green"/><path class="double-arrow dashed danger" d="M0 0L10 20"/><g id="rc-tip-1"/><script>alert(1)</script></svg>`)
+    show(`<svg><g fill="red" stroke="blue" font-family="serif"><rect class="primary" rx="0"/><text class="label">Test</text><animate attributeName="fill" values="red;blue" dur="2s" repeatCount="indefinite"/><set attributeName="fill" to="green"/><set attributeName="xlink:href" to="#x"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="4s"/></g><line stroke="none"/><rect class="green"/><path class="double-arrow dashed danger" d="M0 0L10 20"><animateMotion dur="3s" path="M0 0L10 20"/></path><g id="rc-tip-1"/><script>alert(1)</script></svg>`)
     const check=await output(),path=check.querySelector('path[d^="M0 0L"]')
-    const flags=[!check.querySelector('rect').hasAttribute('fill'),check.querySelector('rect').getAttribute('rx')==='0',!check.querySelector('text').hasAttribute('font-family'),check.querySelector('line').getAttribute('stroke')==='none',!check.querySelectorAll('rect')[1].hasAttribute('fill'),path.getAttribute('marker-start')==='url(#rc-tip-2)',path.hasAttribute('marker-end'),!check.querySelector('script')]
+    const anim=check.querySelector('animate'),sets=check.querySelectorAll('set'),at=check.querySelector('animateTransform'),am=check.querySelector('animateMotion')
+    const flags=[!check.querySelector('rect').hasAttribute('fill'),check.querySelector('rect').getAttribute('rx')==='0',!check.querySelector('text').hasAttribute('font-family'),check.querySelector('line').getAttribute('stroke')==='none',!check.querySelectorAll('rect')[1].hasAttribute('fill'),path.getAttribute('marker-start')==='url(#rc-tip-2)',path.hasAttribute('marker-end'),!check.querySelector('script'),
+      anim?.getAttribute('values')==='red;blue'&&anim.getAttribute('repeatCount')==='indefinite',
+      sets.length===1&&sets[0].getAttribute('attributeName')==='fill'&&sets[0].getAttribute('to')==='green',
+      at?.getAttribute('type')==='rotate'&&at.getAttribute('dur')==='4s',
+      am?.getAttribute('path')==='M0 0L10 20'&&am.parentNode===path]
     host.replaceChildren();host.id='svg-demo';show(demo);react.useRef=old
     const xml=await output()
     const toggle=host.querySelector('.svstyle');toggle.click()

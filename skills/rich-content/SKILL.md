@@ -8,7 +8,7 @@ description: DSH Web 主动配图。解释原理、结构、协议、流程、�
 优先用带语言标记的 Markdown 围栏代替 ASCII 图：
 - 协议、请求响应或多方交互 → mermaid 的 sequenceDiagram。例如“介绍一下三次握手”主动画客户端与服务端的三次消息交换。
 - 业务流程、架构、算法分支 → mermaid 的 flowchart；状态转换 → stateDiagram-v2。短标签，不加初始化和 click。
-- 空间结构、几何、物理原理 → svg，带 viewBox，仅静态属性，无脚本、外链和数据 URI。
+- 空间结构、几何、物理原理 → svg，带 viewBox，仅静态属性和 SMIL 声明式动画（animate/set 等），无脚本、外链和数据 URI。
 
 例如“为什么吸管在水里看起来折了？”用 SVG 画水面、法线和折射光线。
 
