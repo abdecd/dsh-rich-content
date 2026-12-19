@@ -58,6 +58,28 @@ try {
   const status=await tab.evaluate(()=>({...document.body.dataset}))
   assert.equal(status.status,'passed',status.error)
   assert.deepEqual(await tab.evaluate(()=>['html','html-preview'].map(k=>!!slots['dsh-rich-content/'+k])),[htmlPreview,htmlPreview])
+  {
+    const panel=tab.locator('section .rcflow').first()
+    const frame=tab.frameLocator('section .rcflow iframe').first()
+    const waitFill=async expected=>{
+      for(let i=0;i<160;i++){
+        if(await frame.locator('g.node rect, g.node polygon').first().evaluate(e=>getComputedStyle(e).fill)===expected) return
+        await new Promise(r=>setTimeout(r,30))
+      }
+      throw Error('flowchart fill did not become '+expected)
+    }
+    assert.equal(await panel.getAttribute('data-dark'),'false')
+    await waitFill('rgb(228, 238, 255)')
+    await tab.evaluate(()=>{document.documentElement.style.colorScheme='dark';document.body.setAttribute('data-ds-dark-theme','');document.body.style.color='#e8e8e8'})
+    await tab.waitForFunction(()=>document.querySelector('section .rcflow')?.dataset.dark==='true')
+    await waitFill('rgb(34, 48, 74)')
+    assert.equal(await panel.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(27, 30, 38)')
+    assert.equal(await frame.locator('body').evaluate(e=>e.classList.contains('dark')),true)
+    await tab.evaluate(()=>{document.documentElement.style.colorScheme='light';document.body.removeAttribute('data-ds-dark-theme');document.body.style.color='#232323'})
+    await tab.waitForFunction(()=>document.querySelector('section .rcflow')?.dataset.dark==='false')
+    await waitFill('rgb(228, 238, 255)')
+    assert.equal(await panel.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(248, 250, 255)')
+  }
   if (htmlPreview) {
   const view=tab.frameLocator('#native-test iframe').locator('article')
   await view.waitFor()

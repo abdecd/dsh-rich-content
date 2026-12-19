@@ -142,6 +142,17 @@
       })()
       return library
     }
+    const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
+    function isDark(panel) {
+      const scheme = (getComputedStyle(document.documentElement).colorScheme || '').trim().toLowerCase()
+      if (scheme === 'dark') return true
+      if (document.body?.hasAttribute('data-ds-dark-theme')) return true
+      if (scheme === 'light') return false
+      if (darkQuery?.matches) return true
+      if (!panel?.isConnected) return false
+      const channel = getComputedStyle(panel).color.match(/\d+/)
+      return !!channel && Number(channel[0]) > 155
+    }
     function validDiagram(source) {
       return source.trim() && source.length<=24000 && !/^\s*(?:%%\s*\{|---|click\s)/im.test(source)
     }
@@ -149,6 +160,7 @@
       if (!validDiagram(source)) return false
       const status = el('div','rcmuted','绘制流程图…')
       panel.classList.add('rcflow')
+      panel.dataset.dark = String(isDark(panel))
       panel.append(status)
       expandable(panel,bar)
       return () => {
@@ -156,15 +168,24 @@
         iframe.style.height = '1px'
         panel.append(iframe)
         status.hidden = false
+        currentDark()
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
-        let sentPartial = false, ready = false, timer, sentRevision = -1, revision = 0, busy = false
+        let sentPartial = false, sentDark, ready = false, timer, sentRevision = -1, revision = 0, busy = false
+        function currentDark() {
+          const dark = isDark(panel)
+          panel.dataset.dark = String(dark)
+          return dark
+        }
         function flush() {
           clearTimeout(timer); timer = undefined
-          if (!ready || busy || !iframe.contentWindow || sentRevision === revision) return
+          if (!ready || busy || !iframe.contentWindow) return
+          const dark = currentDark()
+          if (sentRevision === revision && sentDark === dark) return
           sentPartial = panel.dataset.streaming === 'true'
           sentRevision = revision
+          sentDark = dark
           busy = true
-          iframe.contentWindow.postMessage({key:nonce,source,revision,dark:parseInt(getComputedStyle(panel).color.match(/\d+/)?.[0])>155,partial:panel.dataset.streaming==='true'},'*')
+          iframe.contentWindow.postMessage({key:nonce,source,revision,dark,partial:panel.dataset.streaming==='true'},'*')
         }
         panel.updateDiagram = (next, streaming) => {
           if (source !== next || (!streaming && sentPartial && panel.dataset.streaming === 'true')) {
@@ -202,7 +223,7 @@
           if (e.data.ready) { ready=true;flush();return }
           if (e.data.done) {
             busy=false
-            if (sentRevision !== revision) { if (!timer) flush(); return }
+            if (sentRevision !== revision || sentDark !== currentDark()) { if (!timer) flush(); return }
             panel.dataset.invalid = String(!!e.data.error)
             if (e.data.error) {
               if (panel.dataset.streaming !== 'true') failed()
@@ -217,6 +238,13 @@
           iframe.style.height = Math.min(4096,Math.max(80,e.data.height+4))+'px'
         }
         window.addEventListener('message',resize)
+        function syncTheme() {
+          if (currentDark() !== sentDark && ready && !busy && !timer) flush()
+        }
+        const themeObserver = new MutationObserver(syncTheme)
+        themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['style','class','data-ds-theme-source']})
+        if (document.body) themeObserver.observe(document.body,{attributes:true,attributeFilter:['class','data-ds-dark-theme','style']})
+        darkQuery?.addEventListener?.('change',syncTheme)
         const observer = new IntersectionObserver(entries=>{
           if (!entries.some(e=>e.isIntersecting)) return
           observer.disconnect()
@@ -224,9 +252,10 @@
         },{rootMargin:'500px'})
         observer.observe(iframe)
         function render() {
+          const dark = currentDark()
           getMermaid().then(js=>{
           if (!iframe.isConnected) return
-          iframe.srcdoc = head(`'nonce-${nonce}'`) + `<style>body{margin:0}body:not(.compact){background:radial-gradient(#dfe6f3 .8px,transparent .9px) 0 0/16px 16px}#out{text-align:center;padding:12px 4px}.compact #out{padding:6px 4px;overflow-x:auto}svg{display:block;margin:auto;max-width:100%;height:auto}</style><div id="out"></div><script nonce="${nonce}">${js}\n</script><script nonce="${nonce}">
+          iframe.srcdoc = head(`'nonce-${nonce}'`) + `<style>:root{color-scheme:${dark?'dark':'light'}}body{margin:0}body.dark{color:#e4e9f5}body:not(.compact){background:radial-gradient(#dfe6f3 .8px,transparent .9px) 0 0/16px 16px}body.dark:not(.compact){background:radial-gradient(#343a49 .8px,transparent .9px) 0 0/16px 16px}#out{text-align:center;padding:12px 4px}.compact #out{padding:6px 4px;overflow-x:auto}svg{display:block;margin:auto;max-width:100%;height:auto}</style><body class="${dark?'dark':''}"><div id="out"></div><script nonce="${nonce}">${js}\n</script><script nonce="${nonce}">
             ${compactSequence.toString()}
             const root=document.getElementById('out');
             let visible=-1, compactSource, compactDark, narrow;
@@ -252,18 +281,23 @@
               if(e.source!==parent || e.data?.key!=='${nonce}')return;
               if(e.data.resetHover){hovering=false;return}
               const {source,revision}=e.data;
+              const dark=!!e.data.dark;
+              document.documentElement.style.colorScheme=dark?'dark':'light';
+              document.body.classList.toggle('dark',dark);
               try {
+                const lightVars={primaryColor:'#e8efff',primaryTextColor:'#263f78',primaryBorderColor:'#afc5f3',lineColor:'#7588aa',secondaryColor:'#e1f6f2',tertiaryColor:'#f2edff',clusterBkg:'#f1f5fd',clusterBorder:'#c8d7ee',edgeLabelBackground:'#f8faff',actorBkg:'#e5edff',actorBorder:'#b2c7ed',actorTextColor:'#294780',actorLineColor:'#bfcee2',signalColor:'#526785',signalTextColor:'#25385a',fontSize:'16px'};
+                const darkVars={darkMode:true,background:'#1b1e26',primaryColor:'#22304a',primaryTextColor:'#d7e4ff',primaryBorderColor:'#5b7fc2',secondaryColor:'#1a3831',tertiaryColor:'#2b2744',lineColor:'#8595b2',defaultLinkColor:'#8595b2',arrowheadColor:'#8595b2',clusterBkg:'#20242f',clusterBorder:'#3e475c',edgeLabelBackground:'#1b1e26',textColor:'#e4e9f5',nodeTextColor:'#e4e9f5',titleColor:'#e4e9f5',mainBkg:'#22304a',nodeBorder:'#5b7fc2',noteBkgColor:'#2b3140',noteTextColor:'#e4e9f5',noteBorderColor:'#556078',actorBkg:'#243049',actorBorder:'#52658c',actorTextColor:'#e4e9f5',actorLineColor:'#4b566e',signalColor:'#9aa8bf',signalTextColor:'#e4e9f5',labelBoxBkgColor:'#243049',labelBoxBorderColor:'#52658c',labelTextColor:'#e4e9f5',loopTextColor:'#e4e9f5',activationBkgColor:'#2a5a4f',activationBorderColor:'#4b8f7d',altSectionBkgColor:'#20242f',sectionBkgColor:'#20242f',sectionBkgColor2:'#26324a',rectBkgColor:'#2b2744',excludeBkgColor:'#1b1e26',gridColor:'#3a4152',doneTaskBkgColor:'#2a2f3c',doneTaskBorderColor:'#4d5669',taskBkgColor:'#22304a',taskBorderColor:'#5b7fc2',taskTextColor:'#e4e9f5',taskTextOutsideColor:'#e4e9f5',rowOdd:'#222632',rowEven:'#1f232e',fontSize:'16px'};
                 mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',htmlLabels:false,maxEdges:350,maxTextSize:24000,suppressErrorRendering:true,
                   fontFamily:'system-ui, sans-serif',
-                  themeVariables:{primaryColor:'#e8efff',primaryTextColor:'#263f78',primaryBorderColor:'#afc5f3',lineColor:'#7588aa',secondaryColor:'#e1f6f2',tertiaryColor:'#f2edff',clusterBkg:'#f1f5fd',clusterBorder:'#c8d7ee',edgeLabelBackground:'#f8faff',actorBkg:'#e5edff',actorBorder:'#b2c7ed',actorTextColor:'#294780',actorLineColor:'#bfcee2',signalColor:'#526785',signalTextColor:'#25385a',fontSize:'16px'},
+                  themeVariables:dark?darkVars:lightVars,
                   sequence:{mirrorActors:false,actorMargin:78,width:128,height:48,noteMargin:13,messageMargin:31,diagramMarginY:12},
                   flowchart:{curve:'basis',padding:18,nodeSpacing:36,rankSpacing:46,diagramPadding:20,useMaxWidth:true}});
                 const sequence=source.split('\\n').find(line=>line.trim()&&!line.trim().startsWith('%%'))?.trim()==='sequenceDiagram';
                 if(sequence){
                   let custom;
-                  try {custom=compactSequence(source,e.data.dark)}catch{}
+                  try {custom=compactSequence(source,dark)}catch{}
                   if(custom && await mermaid.parse(source,{suppressErrors:true})){
-                    compactSource=source;compactDark=e.data.dark;narrow=innerWidth<540;
+                    compactSource=source;compactDark=dark;narrow=innerWidth<540;
                     document.body.classList.add('compact');root.replaceChildren(custom);visible=revision;
                     send({revision,done:true,height:root.offsetHeight,compact:true});return;
                   }
@@ -282,10 +316,10 @@
                   rect.setAttribute('rx',r);rect.setAttribute('ry',r);
                   rect.style.setProperty('fill',fill,'important');rect.style.setProperty('stroke',stroke,'important');
                 };
-                const palette=e.data.dark?['#9abbff','#c2b2ff','#69d9b4','#ffca72','#ff9797']:['#255fbe','#7046ba','#087855','#97560a','#bb3948'];
-                const neutral=e.data.dark?'#a5b3ca':'#617087';
+                const palette=dark?['#9abbff','#c2b2ff','#69d9b4','#ffca72','#ff9797']:['#255fbe','#7046ba','#087855','#97560a','#bb3948'];
+                const neutral=dark?'#a5b3ca':'#617087';
                 const tint=(rect,r,color)=>{
-                  round(rect,r,color,'none');rect.style.fillOpacity=e.data.dark?'.16':'.085';
+                  round(rect,r,color,'none');rect.style.fillOpacity=dark?'.16':'.085';
                 };
                 const actors=[...root.querySelectorAll('rect.actor')].sort((a,b)=>a.getBBox().x-b.getBBox().x);
                 actors.forEach((rect,i)=>{
@@ -294,7 +328,7 @@
                   group.querySelectorAll('text.actor, text.actor tspan').forEach(t=>{t.style.fontWeight='650';t.style.setProperty('fill',color,'important')});
                 });
                 if(sequence)root.querySelectorAll('line.actor-line').forEach(line=>{
-                  line.style.setProperty('stroke',e.data.dark?'#73859e':'#98a8bd','important');
+                  line.style.setProperty('stroke',dark?'#73859e':'#98a8bd','important');
                   line.style.strokeDasharray='5 4';line.style.strokeWidth='1.25px';line.style.opacity='1';
                 });
                 root.querySelectorAll('rect.note').forEach(rect=>{
@@ -304,8 +338,8 @@
                   rect.parentNode.querySelectorAll('.noteText,.noteText tspan').forEach(t=>t.style.setProperty('fill',color,'important'));
                 });
                 root.querySelectorAll('.messageLine0,.messageLine1').forEach(line=>{line.style.strokeWidth='1.6px'});
-                if(sequence && e.data.dark)root.querySelectorAll('.messageText,.loopText,.labelText').forEach(t=>t.style.setProperty('fill','#e3e8f4','important'));
-                const colors=[['#e4eeff','#adc8fa','#234d94'],['#ece9ff','#c8bcfc','#503d9d'],['#fff0d9','#f1cb89','#8d500d'],['#dcf6ee','#91dcc6','#126c55']];
+                if(sequence && dark)root.querySelectorAll('.messageText,.loopText,.labelText').forEach(t=>t.style.setProperty('fill','#e3e8f4','important'));
+                const colors=dark?[['#22304a','#5b7fc2','#d7e4ff'],['#2b2744','#887ad4','#e7dfff'],['#382e1d','#c2924a','#ffe3b3'],['#1a3831','#51a188','#c7f3e5']]:[['#e4eeff','#adc8fa','#234d94'],['#ece9ff','#c8bcfc','#503d9d'],['#fff0d9','#f1cb89','#8d500d'],['#dcf6ee','#91dcc6','#126c55']];
                 const nodes=[...root.querySelectorAll('g.node')];
                 nodes.forEach((node,i)=>{
                   const shape=node.querySelector(':scope > .label-container,:scope > rect,:scope > polygon');
@@ -313,15 +347,18 @@
                   const tone=shape.matches('polygon')?2:i===0?0:i===nodes.length-1?3:1;
                   const [bg,border,fg]=colors[tone];
                   if(shape.matches('rect')){shape.setAttribute('rx','13');shape.setAttribute('ry','13')}
-                  shape.style.cssText+=';fill:'+bg+'!important;stroke:'+border+'!important;stroke-width:1.3px!important;filter:drop-shadow(0 3px 3px #31496b0b)';
+                  shape.style.cssText+=';fill:'+bg+'!important;stroke:'+border+'!important;stroke-width:1.3px!important;filter:drop-shadow(0 3px 3px '+(dark?'#00000059':'#31496b0b')+')';
                   node.querySelectorAll('text,tspan').forEach(t=>{t.style.setProperty('fill',fg,'important');t.style.fontWeight=600});
                 });
                 root.querySelectorAll('.flowchart-link').forEach(line=>{if(!line.style.stroke)line.style.strokeWidth='1.8px'});
+                const edgeBg=dark?'#1b1e26':'#f8faff',edgeFg=dark?'#dbe3f2':'#23334b';
                 root.querySelectorAll('g.edgeLabel text').forEach(t=>{
                   const b=t.getBBox(),r=document.createElementNS('http://www.w3.org/2000/svg','rect');
-                  for(const [k,v] of Object.entries({x:b.x-5,y:b.y-2,width:b.width+10,height:b.height+4,rx:6,fill:'#f8faff'}))r.setAttribute(k,v);
+                  for(const [k,v] of Object.entries({x:b.x-5,y:b.y-2,width:b.width+10,height:b.height+4,rx:6,fill:edgeBg}))r.setAttribute(k,v);
                   if(t.hasAttribute('transform'))r.setAttribute('transform',t.getAttribute('transform'));
                   t.before(r);
+                  t.style.setProperty('fill',edgeFg,'important');
+                  t.querySelectorAll('tspan').forEach(s=>s.style.setProperty('fill',edgeFg,'important'));
                 });
                 send({revision,done:true,height:root.offsetHeight,compact:sequence});
               }catch {send({revision,done:true,error:true})}
@@ -330,6 +367,6 @@
           </script>`
           }).catch(failed)
         }
-        return () => { clearHover(); panel.classList.remove('rcframefocus'); clearTimeout(timer); observer.disconnect(); window.removeEventListener('message',resize); iframe.remove() }
+        return () => { clearHover(); panel.classList.remove('rcframefocus'); clearTimeout(timer); observer.disconnect(); themeObserver.disconnect(); darkQuery?.removeEventListener?.('change',syncTheme); window.removeEventListener('message',resize); iframe.remove() }
       }
     }
